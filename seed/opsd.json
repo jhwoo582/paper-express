@@ -1,0 +1,190 @@
+{
+  "topic": {
+    "id": "opsd",
+    "name": "OPSD (On-Policy Self-Distillation)",
+    "definition": "같은 모델(또는 같은 정책)이 privileged 정보를 본 teacher와 보지 못한 student를 동시에 맡고, student가 직접 생성한 샘플(on-policy) 위에서 증류하는 계열.",
+    "include_criteria": "LLM 추론, Vision / 멀티모달 LLM, VLA(로봇·자율주행 정책) 분야의 OPSD 논문",
+    "exclude_criteria": "별도의 더 큰 teacher를 쓰는 일반 KD, off-policy 증류, 단순 self-training",
+    "seed_papers": ["Self-Distilled Reasoner (arXiv 2601.18734)와 이를 인용한 논문"],
+    "keywords": ["on-policy self-distillation", "on-policy self-distillation VLA", "self-distillation vision-language-action robot policy"],
+    "fields": ["LLM", "Vision·MLLM", "VLA"],
+    "since": "2026-01-01"
+  },
+  "history": {
+    "issueIdentifier": "DIG-4",
+    "reviewedAt": "2026-11-25 04:52:29",
+    "note": "2차 실행(DIG-4) 결과. 검수표는 2026-11-25 '검수표 정정' 댓글 기준, 요약은 DIG-7·8·10 최종본. 방법론 카드는 요약 2번 줄(방법)에서 옮겨 적은 것."
+  },
+  "ingest": {
+    "topic": "opsd",
+    "paperclipIssue": "DIG-4",
+    "kind": "review",
+    "candidates": [
+      {
+        "arxivId": "2601.18734",
+        "title": "Self-Distilled Reasoner: On-Policy Self-Distillation for Large Language Models",
+        "shortName": "Self-Distilled Reasoner",
+        "field": "LLM",
+        "verdict": "approved",
+        "criteria": {
+          "A": { "met": true, "venue": "ICML 2026", "evidence": "https://proceedings.mlr.press/v306/zhao26be.html" },
+          "B": { "met": false, "evidence": null, "note": "Semantic Scholar·Google Scholar 미확인 (OpenAlex 724회는 참고용)" },
+          "C": { "met": true, "evidence": "https://github.com/siyan-zhao/OPSD", "note": "UCLA·Meta" }
+        },
+        "score": 4,
+        "reason": "A, C 충족",
+        "codeUrl": "https://github.com/siyan-zhao/OPSD",
+        "affiliations": ["UCLA", "HKU", "Meta Superintelligence Labs"],
+        "summary": {
+          "problem": "별도의 대형 teacher 없이 LLM 추론에 토큰별 학습 신호를 제공하고자 한다.",
+          "method": "teacher는 문제와 정답 풀이를, student는 문제만 보며 student의 자체 생성 경로에서 토큰 분포의 차이를 최소화한다.",
+          "result": "Qwen3-1.7B의 수학 벤치마크 평균 최고 Avg@12 정확도는 43.4%였다."
+        },
+        "figure": {
+          "url": "https://arxiv.org/html/2601.18734v4/opsd.svg",
+          "caption": "Figure 1 — teacher가 student의 자체 생성 경로를 감독하는 구조"
+        },
+        "methodCard": {
+          "teacherInput": "문제 + 정답 풀이",
+          "studentInput": "문제만",
+          "sampling": "student의 자체 생성 경로 (on-policy)",
+          "loss": "토큰 분포 차이 최소화",
+          "domain": "LLM 수학 추론"
+        }
+      },
+      {
+        "arxivId": "2601.20802",
+        "title": "Reinforcement Learning via Self-Distillation",
+        "shortName": "SDPO",
+        "field": "LLM",
+        "verdict": "approved",
+        "criteria": {
+          "A": { "met": true, "venue": "ICML 2026", "evidence": "https://proceedings.mlr.press/v306/hubotter26a.html" },
+          "B": { "met": true, "evidence": "https://api.semanticscholar.org/graph/v1/paper/ARXIV:2601.20802?fields=citationCount", "note": "391회 (S2, 2026-11-25)" },
+          "C": { "met": true, "evidence": "https://github.com/lasgroup/SDPO", "note": "Stanford·MIT" }
+        },
+        "score": 6,
+        "reason": "A, B, C 충족",
+        "codeUrl": "https://github.com/lasgroup/SDPO",
+        "summary": {
+          "problem": "LLM 강화학습의 스칼라 보상만으로는 답변의 어떤 토큰이 실패 원인인지 학습하기 어렵다.",
+          "method": "질문만 보는 student의 답변을, 같은 모델인 teacher가 실행 피드백이나 자체 생성한 성공 답안을 추가로 보고 재평가하여 다음 토큰 분포를 증류한다.",
+          "result": "Qwen3-8B의 LiveCodeBench v6 실험에서 GRPO의 최종 정확도에 도달하는 데 필요한 생성 횟수를 4분의 1로 줄였다."
+        },
+        "figure": {
+          "url": "https://arxiv.org/html/2601.20802v2/sdpo-fig-ttt.png",
+          "caption": "Figure 12 — 답변과 피드백을 모델 가중치에 반복 압축하는 테스트 시점 자기증류 과정"
+        },
+        "methodCard": {
+          "teacherInput": "질문 + 실행 피드백 또는 자체 생성한 성공 답안",
+          "studentInput": "질문만",
+          "sampling": "student의 답변 (on-policy)",
+          "loss": "다음 토큰 분포 증류",
+          "domain": "LLM 코드·추론 강화학습"
+        }
+      },
+      {
+        "arxivId": "2608.05131",
+        "title": "OPD-V: Visual On-Policy Self-Distillation with Modality Balance",
+        "shortName": "OPD-V",
+        "field": "Vision·MLLM",
+        "verdict": "approved",
+        "criteria": {
+          "A": { "met": false, "evidence": null, "note": "공식 발표처 미확인" },
+          "B": { "met": false, "evidence": null, "note": "S2 13회 (15 미만)" },
+          "C": { "met": true, "evidence": "https://github.com/aniri15/OPD-V", "note": "NUS (QS CS 4위)" }
+        },
+        "score": 1,
+        "reason": "C 충족",
+        "codeUrl": "https://github.com/aniri15/OPD-V",
+        "affiliations": ["NUS"],
+        "summary": {
+          "problem": "MLLM이 이미지보다 텍스트에 과도하게 의존해 시각 정보가 자기증류에 충분히 활용되지 않는 문제를 해결한다.",
+          "method": "student는 원본 이미지, positive teacher는 관련 영역 확대 이미지, negative teacher는 확대 이미지 일부를 가린 이미지를 보고, 두 teacher의 로그확률 차이가 양수인 토큰만 증류한다.",
+          "result": "Qwen3.5-4B가 여섯 평가 항목에서 평균 정확도 80.01%를 달성했다."
+        },
+        "figure": {
+          "url": "https://arxiv.org/html/2608.05131v2/Figures/final_teaser2.png",
+          "caption": "Figure 2 — teacher·student의 이미지 입력과 토큰 선택·증류 과정"
+        },
+        "methodCard": {
+          "teacherInput": "positive: 관련 영역 확대 이미지 / negative: 확대 이미지 일부를 가린 이미지",
+          "studentInput": "원본 이미지",
+          "sampling": "student 생성 (on-policy)",
+          "loss": "두 teacher 로그확률 차이가 양수인 토큰만 증류",
+          "domain": "MLLM 시각 추론"
+        }
+      },
+      {
+        "arxivId": "2608.06296",
+        "title": "On-Policy Self-Distillation without Any Supervision",
+        "shortName": "U-OPSD",
+        "field": "LLM",
+        "verdict": "rejected",
+        "criteria": {
+          "A": { "met": false, "evidence": null, "note": "학회 근거 없음" },
+          "B": { "met": false, "evidence": null, "note": "미확인: 앞서 적은 32회는 재현되지 않았고 다른 출처는 2회" },
+          "C": { "met": false, "evidence": "https://github.com/williamium3000/u-opsd", "note": "README·LICENSE뿐, \"Code will be available soon\"" }
+        },
+        "score": 0,
+        "reason": "A·B·C 미충족"
+      },
+      {
+        "arxivId": "2610.13453",
+        "title": "Reflect-VLA: Internalizing Reflective Guidance via Dual-Path On-Policy Self-Distillation for Autonomous Driving",
+        "shortName": "Reflect-VLA",
+        "field": "VLA",
+        "verdict": "rejected",
+        "criteria": {
+          "A": { "met": false, "evidence": null, "note": "학회 근거 없음" },
+          "B": { "met": false, "evidence": null, "note": "S2 3회" },
+          "C": { "met": false, "evidence": "https://github.com/luo-yc17/Reflect-VLA", "note": "코드 체크리스트 전부 미체크" }
+        },
+        "score": 0,
+        "reason": "A·B·C 미충족"
+      },
+      {
+        "arxivId": "2607.24447",
+        "title": "RP-OPSD",
+        "shortName": "RP-OPSD",
+        "field": "Vision·MLLM",
+        "verdict": "rejected",
+        "criteria": {
+          "A": { "met": false, "evidence": null, "note": "학회 근거 없음" },
+          "B": { "met": false, "evidence": null, "note": "미확인" },
+          "C": { "met": false, "evidence": null, "note": "소속 USTC, QS CS 50위 확인 못 함" }
+        },
+        "score": 0,
+        "reason": "A·B·C 미충족"
+      },
+      {
+        "arxivId": "2608.27065",
+        "title": "Video-OPSD",
+        "shortName": "Video-OPSD",
+        "field": "Vision·MLLM",
+        "verdict": "rejected",
+        "criteria": {
+          "A": { "met": false, "evidence": null, "note": "학회 근거 없음" },
+          "B": { "met": false, "evidence": null, "note": "미확인" },
+          "C": { "met": false, "evidence": null, "note": "공식 코드 미확인" }
+        },
+        "score": 0,
+        "reason": "A·B·C 미충족"
+      },
+      {
+        "arxivId": "2611.30534",
+        "title": "DelayOPSD",
+        "shortName": "DelayOPSD",
+        "field": "VLA",
+        "verdict": "out_of_scope",
+        "criteria": {
+          "A": { "met": false, "evidence": null },
+          "B": { "met": false, "evidence": null },
+          "C": { "met": false, "evidence": null }
+        },
+        "score": 0,
+        "reason": "§4.2: 초기 정책 rollout을 고정 buffer로 재사용 = off-policy 증류 (범위 외)"
+      }
+    ]
+  }
+}

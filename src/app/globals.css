@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+/*
+ * 디자인 토큰 — 색감은 21st.dev MoonCalendar(T5): 무채색 + 파랑·호박색 포인트.
+ * 규칙: 컴포넌트에는 아래 이름만 쓴다 (임의 hex·px 금지).
+ *   글자  xs 12 / sm 13 / base 14 / md 16 / lg 20 / xl 24
+ *   회색  Tailwind neutral 한 줄 (bg-subtle=50, muted=100, border=200, faint=400, muted-fg=500, fg=950)
+ *   모서리 sm 6 / md 8 / lg 12      그림자 sm / lg
+ */
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 22px;
+  --text-md: 16px;
+  --text-md--line-height: 26px;
+  --text-lg: 20px;
+  --text-lg--line-height: 28px;
+  --text-xl: 24px;
+  --text-xl--line-height: 32px;
+
+  --color-background: #ffffff;
+  --color-foreground: var(--color-neutral-950);
+  --color-subtle: var(--color-neutral-50);
+  --color-muted: var(--color-neutral-100);
+  --color-border: var(--color-neutral-200);
+  --color-faint: var(--color-neutral-400);
+  --color-muted-foreground: var(--color-neutral-500);
+  --color-secondary-foreground: var(--color-neutral-700);
+
+  --color-blue: #3354e8;
+  --color-amber: #e8a317;
+  --color-amber-ink: #8a5a00;
+  --color-ink: var(--color-neutral-900);
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.16), 0 2px 6px rgb(0 0 0 / 0.04);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 관리 화면(/admin)이 쓰는 예전 이름 — 서비스 화면에서는 쓰지 않는다 */
+@theme inline {
+  --color-ink-2: var(--color-neutral-500);
+  --color-ink-3: var(--color-neutral-400);
+  --color-rule: var(--color-neutral-200);
+  --color-paper: var(--color-neutral-50);
+  --color-surface: #ffffff;
+  --color-llm: var(--color-blue);
+  --color-vision: var(--color-success);
+  --color-alert: var(--color-danger);
+}
+
+:root {
+  /* SVG·인라인 스타일에서 쓰는 분야 색 */
+  --field-llm: #0052a4;
+  --field-vision: #ef7c1c;
+  --field-vla: #00a84d;
+}
+
+html,
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss06", "tnum";
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+::selection {
+  background: rgb(51 84 232 / 0.16);
+}
+
+/* 키보드 포커스 링: 버튼·링크 같은 조작 요소에만. 입력칸은 테두리 색으로 포커스를 보여 준다 */
+:where(a, button, summary, [role="button"], [role="tab"], [role="switch"], [role="separator"], [tabindex]:not(textarea, input)):focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+
+/* 스크롤바: 얇고 조용하게 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-neutral-300) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes pm-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.pm-live {
+  animation: pm-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pm-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pm-pop {
+  animation: pm-in 0.16s var(--ease-out);
+}
+
+@keyframes pm-shimmer {
+  from {
+    background-position: -200px 0;
+  }
+  to {
+    background-position: 200px 0;
+  }
+}
+.pm-skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--color-neutral-100) 0, var(--color-neutral-50) 60px, var(--color-neutral-100) 120px) no-repeat;
+  background-size: 400px 100%;
+  background-color: var(--color-neutral-100);
+  animation: pm-shimmer 1.2s linear infinite;
+}
+
+/* 지도 바탕: 아주 옅은 점 격자 */
+.pm-grid {
+  background-color: #ffffff;
+  background-image: radial-gradient(var(--color-neutral-200) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@keyframes pm-node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.pm-node-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pm-node-in 0.45s var(--ease-out) both;
+}
+
+/* 사이드바 폭 조절 손잡이 */
+.pm-resize::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  transition: background 0.15s;
+}
+.pm-resize:hover::after,
+.pm-resize[data-active="true"]::after {
+  background: var(--color-blue);
+}
+
+@keyframes pm-toast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+.pm-toast {
+  animation: pm-toast 0.2s var(--ease-out);
+}
+
+kbd {
+  font-family: var(--font-sans);
+}
+
+/* 노선도 인용 곡선: 그려지며 나타남 (pathLength=1 기준) */
+.pm-draw {
+  stroke-dasharray: 1;
+  animation: pm-draw 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes pm-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 노선도 아래 정보 줄: 바뀔 때 살짝 올라오며 나타남 */
+.pm-strip {
+  animation: pm-strip 0.16s ease-out both;
+}
+@keyframes pm-strip {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
