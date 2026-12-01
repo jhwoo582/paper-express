@@ -3,7 +3,7 @@ import { fail, handle, ok, readJson } from "@/lib/api";
 import { get, run } from "@/lib/db";
 import { paperView } from "@/lib/views";
 
-export async function GET(_req: Request, ctx: RouteContext<"/api/papers/[id]">) {
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   await connection();
   return handle(async () => {
     const { id } = await ctx.params;
@@ -13,7 +13,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/papers/[id]">) 
 }
 
 /** 읽음 표시, 관심 / 관심 없음 */
-export async function PATCH(req: Request, ctx: RouteContext<"/api/papers/[id]">) {
+export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const { id } = await ctx.params;
     const body = (await readJson(req)) as { read?: boolean; feedback?: "like" | "dislike" | null };
