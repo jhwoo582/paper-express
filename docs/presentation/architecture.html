@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Paper Express 시스템 구조</title>
+<style>
+/* 한눈에 보는 구조도: 노드 7개, 곡선 화살표, 라벨은 선 위 짧게. 발표 덱과 같은 색·글꼴 */
+@font-face { font-family: "Pretendard"; src: url("../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2") format("woff2"); font-weight: 45 920; }
+@page { size: 1600px 900px; margin: 0; }
+:root { --blue:#3451E0; --blue-soft:#ECEFFB; --paper:#F7F7F3; --ink:#151A30; --muted:#5A6178; --line:#D6D9E3; --org:#EEEEE8; --white:#FFFFFF; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1600px; height: 900px; }
+body { background: var(--paper); color: var(--ink); font-family: "Pretendard", Arial, sans-serif; position: relative; overflow: hidden; word-break: keep-all; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+h1 { position: absolute; left: 72px; top: 56px; font-size: 40px; font-weight: 800; letter-spacing: -1px; }
+.lead { position: absolute; left: 72px; top: 112px; font-size: 19px; color: var(--muted); }
+
+.group { position: absolute; border-radius: 28px; }
+.group .gl { position: absolute; left: 28px; top: 20px; font-size: 18px; font-weight: 700; }
+.group.app { background: var(--blue-soft); }
+.group.app .gl { color: var(--blue); }
+.group.org { background: var(--org); }
+.group.org .gl { color: var(--ink); }
+
+.node { position: absolute; background: var(--white); border: 1.5px solid var(--line); border-radius: 18px; padding: 18px 22px; box-shadow: 0 1px 0 rgba(21,26,48,.04), 0 8px 20px rgba(21,26,48,.06); }
+.node.key { border: 2px solid var(--blue); }
+.node.person { background: var(--ink); border: 0; color: #fff; }
+.node h2 { font-size: 26px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; }
+.node p { font-size: 17px; line-height: 1.5; color: var(--muted); margin-top: 6px; }
+.node.person p { color: #C8CCDA; }
+.node.ext { background: transparent; border: 2px dashed #B9BECC; box-shadow: none; }
+
+.chip { display: inline-block; vertical-align: middle; margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-size: 14px; font-weight: 700; letter-spacing: 0; }
+.duty { display: grid; grid-template-columns: 96px 1fr; gap: 10px 12px; margin-top: 14px; font-size: 17px; line-height: 1.5; }
+.duty dt { font-weight: 800; color: var(--blue); }
+.duty dd { margin: 0; color: var(--ink); }
+.note { position: absolute; padding: 18px 22px; border-left: 4px solid var(--blue); background: var(--white); border-radius: 0 14px 14px 0; font-size: 16px; line-height: 1.55; color: var(--muted); }
+.note .nh { font-size: 19px; font-weight: 800; color: var(--ink); }
+.note .ex { margin: 4px 0 6px; color: var(--blue); font-weight: 600; }
+svg#wires { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: visible; }
+.tag { position: absolute; transform: translate(-50%, -50%); background: var(--paper); padding: 3px 12px; border-radius: 999px; font-size: 16px; font-weight: 700; color: var(--blue); white-space: nowrap; }
+.tag.gray { color: var(--muted); }
+.tag.on-app { background: var(--blue-soft); }
+.tag.on-org { background: var(--org); }
+</style>
+</head>
+<body>
+<h1>Paper Express 시스템 구조</h1>
+<p class="lead">사실 수집은 코드(Worker), 판단은 에이전트, 둘이 엇갈리면 사람</p>
+
+<div class="group app" style="left:400px; top:190px; width:500px; height:505px;"><span class="gl">Paper Express (로컬, 코드)</span></div>
+<div class="group org" style="left:1040px; top:190px; width:490px; height:505px;"><span class="gl">Paperclip 에이전트 조직 (LLM)</span></div>
+
+<div class="node person" id="n-user" style="left:72px; top:250px; width:250px;"><h2>사람</h2><p>주제를 정하고,<br>엇갈린 판정을 결정</p></div>
+
+<div class="node" id="n-web" style="left:430px; top:250px; width:440px;"><h2>웹 · SQLite</h2><p>노선도, Review, Ask 화면<br>논문, 판정, 근거를 저장</p></div>
+<div class="node key" id="n-worker" style="left:430px; top:462px; width:440px;">
+  <h2>Worker <span class="chip">LLM 없는 코드</span></h2>
+  <dl class="duty">
+    <dt>저장 직후</dt><dd>새 논문의 사실을 보강하고<br>에이전트 판정과 대조 (가드레일)</dd>
+    <dt>하루 한 번</dt><dd>전체 논문 accept·인용 재확인,<br>새 논문 찾기 티켓 발행</dd>
+  </dl>
+</div>
+
+<div class="node key" id="n-ceo" style="left:1170px; top:250px; width:230px;"><h2>CEO</h2><p>팀장: 일을 나누고<br>근거 검수 후 통과 판정</p></div>
+<div class="node" id="n-dig" style="left:1065px; top:545px; width:210px;"><h2>Digger</h2><p>arXiv에서 후보 수집</p></div>
+<div class="node" id="n-sum" style="left:1295px; top:545px; width:210px;"><h2>Summarizer</h2><p>통과 논문 요약</p></div>
+
+<div class="node ext" id="n-ext" style="left:400px; top:775px; width:500px;"><h2 style="font-size:22px;">외부 데이터</h2><p>arXiv, Semantic Scholar, OpenReview, GitHub</p></div>
+
+<div class="note" style="left:1040px; top:712px; width:490px;">
+  <p class="nh">티켓 = Paperclip에 올리는 작업 지시서</p>
+  <p class="ex">예) [매일] Agent memory: 새 논문 찾기</p>
+  <p>논문을 찾고 판정하는 일이라 팀장인 CEO가 받는다.<br>Digger에게 후보를 찾게 하고, 근거를 직접 검수해<br>통과시키면 Summarizer에게 요약을 맡긴다.</p>
+</div>
+
+<svg id="wires" xmlns="http://www.w3.org/2000/svg"></svg>
+
+<script>
+(() => {
+  const svg = document.getElementById("wires");
+  const NS = "http://www.w3.org/2000/svg";
+  const BLUE = "#3451E0", GRAY = "#9AA0B4";
+  svg.innerHTML = `<defs>
+    <marker id="hb" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1.5 L10.5 6 L1 10.5" fill="none" stroke="${BLUE}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="hg" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1 1.5 L10.5 6 L1 10.5" fill="none" stroke="${GRAY}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>`;
+  const R = (id) => document.getElementById(id).getBoundingClientRect();
+  const at = (b, side, f = 0.5) => ({
+    left:   { x: b.left,  y: b.top + b.height * f },
+    right:  { x: b.right, y: b.top + b.height * f },
+    top:    { x: b.left + b.width * f, y: b.top },
+    bottom: { x: b.left + b.width * f, y: b.bottom },
+  })[side];
+  const dir = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
+  // 부드러운 곡선: 출발·도착 면의 방향으로 손잡이를 뻗는다
+  const curve = (a, sa, b, sb, opt = {}) => {
+    const gap = 10;
+    const p1 = { x: a.x + dir[sa][0] * gap, y: a.y + dir[sa][1] * gap };
+    const p2 = { x: b.x + dir[sb][0] * gap, y: b.y + dir[sb][1] * gap };
+    const k = opt.k ?? Math.max(60, Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.45);
+    const c1 = { x: p1.x + dir[sa][0] * k, y: p1.y + dir[sa][1] * k };
+    const c2 = { x: p2.x + dir[sb][0] * k, y: p2.y + dir[sb][1] * k };
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", `M${p1.x} ${p1.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${p2.x} ${p2.y}`);
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", opt.gray ? GRAY : BLUE);
+    p.setAttribute("stroke-width", opt.gray ? 2.2 : 3);
+    p.setAttribute("stroke-linecap", "round");
+    if (opt.gray) p.setAttribute("stroke-dasharray", "2 7");
+    p.setAttribute("marker-end", `url(#${opt.gray ? "hg" : "hb"})`);
+    if (opt.both) p.setAttribute("marker-start", `url(#${opt.gray ? "hg" : "hb"})`);
+    svg.appendChild(p);
+    if (opt.label) {
+      const t = 0.5, u = 1 - t;
+      const x = u*u*u*p1.x + 3*u*u*t*c1.x + 3*u*t*t*c2.x + t*t*t*p2.x;
+      const y = u*u*u*p1.y + 3*u*u*t*c1.y + 3*u*t*t*c2.y + t*t*t*p2.y;
+      const tag = document.createElement("span");
+      tag.className = "tag" + (opt.gray ? " gray" : "") + (opt.on ? " on-" + opt.on : "");
+      tag.textContent = opt.label;
+      tag.style.left = (x + (opt.dx ?? 0)) + "px";
+      tag.style.top = (y + (opt.dy ?? 0)) + "px";
+      document.body.appendChild(tag);
+    }
+  };
+  const user = R("n-user"), web = R("n-web"), worker = R("n-worker"), ceo = R("n-ceo"), dig = R("n-dig"), sum = R("n-sum"), ext = R("n-ext");
+  const app = document.querySelector(".group.app").getBoundingClientRect(), org = document.querySelector(".group.org").getBoundingClientRect();
+
+  // 사람 ↔ 웹
+  curve(at(user, "right", 0.3), "right", at(web, "left", 0.3), "left", { label: "주제, Review 결정", dy: -20 });
+  curve(at(web, "left", 0.72), "left", at(user, "right", 0.72), "right", { label: "노선도, 알림", dy: 20 });
+  // Worker → 웹 (같은 앱 안)
+  curve(at(worker, "top", 0.5), "top", at(web, "bottom", 0.5), "bottom", { label: "대조 결과, 보류 기록", on: "app", k: 40 });
+  // Worker → CEO: 티켓
+  curve(at(worker, "right", 0.78), "right", at(ceo, "left", 0.75), "left", { label: "티켓", dx: -6 });
+  // CEO → 웹: 결과 저장
+  curve(at(ceo, "left", 0.3), "left", at(web, "right", 0.3), "right", { label: "판정·요약 저장", dy: -20 });
+  // 조직 안
+  curve(at(ceo, "bottom", 0.3), "bottom", at(dig, "top", 0.6), "top", { label: "후보 찾기", on: "org", k: 60 });
+  curve(at(ceo, "bottom", 0.7), "bottom", at(sum, "top", 0.4), "top", { label: "요약 맡기기", on: "org", k: 60 });
+  // Worker ↔ 외부 데이터
+  curve(at(worker, "bottom", 0.5), "bottom", at(ext, "top", 0.5), "top", { label: "사실 수집", both: true, k: 24 });
+})();
+</script>
+</body>
+</html>

@@ -3,6 +3,8 @@
  *  - 1분마다: 새 논문 보강(S2·arXiv·OpenReview), 승인 논문 GitHub 저장소 정보(④, 7일마다), Paperclip 진행 상태
  *  - 하루 한 번: Watcher(억셉·인용 변화) + 주제마다 새 논문 찾기 (DAILY_SEARCH=1)
  *  - 일주일 한 번: 새 승인 논문이 생긴 주제의 지도 해설 (AUTO_DISPATCH=1일 때만)
+ *  - 1분마다: 가드레일(인젝션 흔적·근거 대조) → 확인된 기준이 없는 Verified는 보류하고 사람 검토로
+ *  - 바뀐 것이 있으면: Markdown 지식베이스(KB_DIR) 다시 쓰기
  *
  * 정해진 시각(cron) 대신 "오늘 아직 안 했으면 지금" 방식이라, 노트북이 꺼져 있거나 잠들어 있다가
  * 켜지면 그때 바로 한 번 돈다. 같은 날 다시 켜도 다시 돌지 않는다.
@@ -11,6 +13,8 @@ import "../../scripts/env";
 import { refreshRepoFacts } from "../lib/audits";
 import { isoWeek, runDaily, today } from "../lib/daily";
 import { all, getSetting, isDemoMode, setSetting } from "../lib/db";
+import { runGuards } from "../lib/guard";
+import { syncKb } from "../lib/kb";
 import { flushNotifications } from "../lib/notify";
 import { dispatchInsight, insightStale } from "../lib/insights";
 import { paperclipHealth } from "../lib/paperclip";
@@ -62,6 +66,18 @@ async function tick() {
     if (rf?.refreshed) log(`저장소 정보 ${rf.refreshed}개 갱신`);
     await daily();
     await weekly();
+    try {
+      const g = runGuards();
+      if (g.flagged || g.held.length || g.released.length) log(`가드레일: 새 표시 ${g.flagged}건, 보류 ${g.held.join(", ") || "없음"}, 해제 ${g.released.join(", ") || "없음"}`);
+    } catch (e) {
+      log("가드레일 점검 실패:", errMsg(e));
+    }
+    try {
+      const kb = syncKb();
+      if (kb?.written || kb?.removed) log(`지식베이스 ${kb.written}개 갱신, ${kb.removed}개 지움 (${kb.dir})`);
+    } catch (e) {
+      log("지식베이스 내보내기 실패:", errMsg(e));
+    }
     const sent = await flushNotifications().catch(() => 0);
     if (sent) log(`알림 ${sent}건`);
     if (!isDemoMode()) {

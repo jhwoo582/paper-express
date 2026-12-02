@@ -175,6 +175,67 @@ CREATE TABLE IF NOT EXISTS repo_audits (
   audited_at TEXT
 );
 
+-- 가드레일 표시: 인젝션 흔적·근거 불일치. 사람이 기각(dismissed)·확정(confirmed)하거나 사유가 사라지면 cleared
+CREATE TABLE IF NOT EXISTS guard_flags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  paper_id TEXT NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,                  -- injection | claim
+  key TEXT NOT NULL,
+  severity TEXT NOT NULL,              -- hold | review
+  detail TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  resolved_at TEXT,
+  UNIQUE (paper_id, kind, key)
+);
+
+-- 평가: Q&A 채점 (정해 둔 질문 세트, RAGAS 방식)
+CREATE TABLE IF NOT EXISTS eval_ask (
+  question TEXT PRIMARY KEY,
+  answer TEXT NOT NULL,
+  sources TEXT NOT NULL,               -- JSON 출처 id[]
+  supported INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  relevant INTEGER NOT NULL,           -- 질문에 맞게 답했나 (0/1)
+  refused INTEGER NOT NULL,            -- "자료로는 답할 수 없다" 또는 거절 (0/1)
+  expect_refusal INTEGER NOT NULL,
+  model TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Ask 답변에 대한 사람 피드백 (도움 됨 / 틀림)
+CREATE TABLE IF NOT EXISTS ask_feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  question TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  sources TEXT NOT NULL DEFAULT '[]',  -- JSON 출처 id[]
+  rating TEXT NOT NULL,                -- up | down
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 평가: 사람이 직접 매긴 정답 (CEO 판정을 보지 않고)
+CREATE TABLE IF NOT EXISTS eval_labels (
+  paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+  label TEXT NOT NULL,                 -- meets | not_meets | out_of_scope
+  criteria TEXT NOT NULL DEFAULT '[]', -- JSON ("A"|"B"|"C")[] 사람이 보기에 충족한 기준
+  note TEXT,
+  labeled_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 평가: 요약 충실성 (LLM 채점, RAGAS faithfulness 방식)
+CREATE TABLE IF NOT EXISTS eval_faithfulness (
+  paper_id TEXT PRIMARY KEY REFERENCES papers(id) ON DELETE CASCADE,
+  model TEXT NOT NULL,
+  claims TEXT NOT NULL,                -- JSON {claim, verdict, quote}[]
+  supported INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  summary_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_refs_key ON refs(ref_key);
 CREATE INDEX IF NOT EXISTS idx_refs_arxiv ON refs(ref_arxiv);
 CREATE INDEX IF NOT EXISTS idx_events_created ON events(created_at);

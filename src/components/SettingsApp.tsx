@@ -4,10 +4,10 @@
  * 설정 — 처음 설정 안내, 주제, 검수 기준, 알림, 자동 실행, 실행 기록, 내보내기.
  * 예전 관리 화면(/admin)을 대신한다. 서비스 화면과 같은 안내판 체계(검은 띠, 노선 번호, 굵은 구분선).
  */
-import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, lineColor, timeAgo, type Run, type Status, type Topic } from "@/lib/client";
 import { bibtexHref } from "@/lib/static-demo";
+import { PageShell, Section } from "./PageShell";
 import { cn } from "@/lib/cn";
 import { LineBullet } from "./ui/line-bullet";
 
@@ -23,15 +23,6 @@ type FullStatus = Status & { agents: Record<string, boolean>; openRouter: boolea
 const KIND: Record<string, string> = { subscribe: "Search", rereview: "Re-review", audit: "Code audit", insight: "Brief", relations: "Relations" };
 const STAGE: Record<string, string> = { queued: "대기", planning: "계획", collect: "수집", review: "검수", summarize: "작성", saved: "저장", done: "완료", blocked: "막힘", cancelled: "취소" };
 
-function Section({ id, title, desc, children }: { id: string; title: string; desc?: string; children: ReactNode }) {
-  return (
-    <section id={id} className="scroll-mt-20 border-t-2 border-foreground pt-4">
-      <h2 className="text-[17px] font-extrabold tracking-[-0.02em]">{title}</h2>
-      {desc && <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">{desc}</p>}
-      <div className="mt-5">{children}</div>
-    </section>
-  );
-}
 
 function Check({ ok, label, hint, optional }: { ok: boolean; label: string; hint: ReactNode; optional?: boolean }) {
   return (
@@ -72,6 +63,7 @@ function Action({ onClick, busy, children, primary }: { onClick: () => void; bus
 export default function SettingsApp() {
   const [status, setStatus] = useState<FullStatus | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [kb, setKb] = useState<{ dir: string; enabled: boolean; lastExport: string | null } | null>(null);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [pending, setPending] = useState(0);
@@ -83,6 +75,7 @@ export default function SettingsApp() {
 
   const load = useCallback(() => {
     api<FullStatus>("/api/status").then(setStatus).catch(() => undefined);
+    api<{ dir: string; enabled: boolean; lastExport: string | null }>("/api/kb").then(setKb).catch(() => undefined);
     api<Settings>("/api/settings")
       .then((s) => {
         setSettings(s);
@@ -123,24 +116,7 @@ export default function SettingsApp() {
   const ready = status ? status.paperclip.ok && Object.values(status.agents ?? {}).every(Boolean) && status.topics > 0 : false;
 
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-4 bg-[#141414] px-5 text-white">
-        <Link href="/" className="text-[15px] font-extrabold tracking-[-0.02em]">
-          Paper Express
-        </Link>
-        <span aria-hidden className="h-5 w-px bg-white/15" />
-        <span className="text-sm font-semibold text-neutral-300">설정</span>
-        <Link href="/" className="ml-auto rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-300 transition-colors hover:bg-white/10 hover:text-white">
-          노선도로 돌아가기
-        </Link>
-      </header>
-
-      <main className="mx-auto max-w-[760px] space-y-12 px-5 pb-24 pt-10">
-        <div>
-          <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.03em]">설정</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{ready ? "모든 연결이 준비됐습니다." : "아래 순서대로 연결하면 매일 새 논문을 찾고 억셉을 지켜봅니다."}</p>
-        </div>
-
+    <PageShell current="/settings" title="Settings" desc={ready ? "모든 연결이 준비됐습니다." : "아래 순서대로 연결하면 매일 새 논문을 찾고 억셉을 지켜봅니다."}>
         {msg && <p className={cn("rounded-md px-3 py-2 text-sm", msg.error ? "bg-danger/10 text-danger" : "bg-muted text-foreground")}>{msg.text}</p>}
 
         <Section id="start" title="시작하기" desc="에이전트 조직은 Paperclip에서 돌고, 이 앱은 그 결과를 저장하고 보여 줍니다. 노선도와 Updates는 Paperclip 없이도 볼 수 있습니다.">
@@ -240,6 +216,33 @@ export default function SettingsApp() {
           </div>
         </Section>
 
+        <Section id="kb" title="지식베이스" desc="노선도의 논문(Verified·Tracking)을 Markdown 위키로 내보냅니다. 논문마다 한 페이지, 주제 페이지, 색인이 [[위키 링크]]로 이어져 Obsidian이나 llm-wiki 같은 에이전트가 바로 읽을 수 있습니다. 바뀐 것이 있으면 자동으로 다시 씁니다.">
+          {kb && (
+            <div className="space-y-3">
+              <p className="text-sm">
+                폴더 <Code>{kb.dir}</Code>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {kb.enabled ? "자동 내보내기 켜짐" : "자동 내보내기 꺼짐"}
+                {kb.lastExport ? `, 마지막 ${timeAgo(kb.lastExport)}` : ""}. 경로는 .env.local의 KB_DIR로 바꿉니다. 메모는 notes/ 폴더에 두면 덮어쓰지 않습니다.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Action primary busy={busy === "kb"} onClick={() => act("kb", async () => {
+                  const r = await api<{ written: number; papers: number }>("/api/kb", { method: "POST", body: JSON.stringify({ enabled: true }) });
+                  return `지식베이스: 논문 ${r.papers}편, 파일 ${r.written}개 갱신`;
+                })}>
+                  지금 내보내기
+                </Action>
+                {kb.enabled && (
+                  <Action busy={busy === "kb-off"} onClick={() => act("kb-off", async () => (await api("/api/kb", { method: "POST", body: JSON.stringify({ enabled: false }) }), "자동 내보내기를 껐습니다"))}>
+                    자동 내보내기 끄기
+                  </Action>
+                )}
+              </div>
+            </div>
+          )}
+        </Section>
+
         <Section id="notify" title="알림" desc="Tracking 중인 프리프린트가 Accepted되거나, 새 Verified 논문·Brief가 생기면 바탕화면 알림을 보냅니다.">
           {settings?.notify.supported ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -336,7 +339,6 @@ export default function SettingsApp() {
             </a>
           </div>
         </Section>
-      </main>
-    </div>
+    </PageShell>
   );
 }

@@ -10,7 +10,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 const JSON_PATH = path.resolve("seed/demo.json");
-const TABLES = ["topics", "papers", "paper_topics", "reviews", "refs", "edges", "method_cards", "insights", "repo_audits", "events"] as const;
+const TABLES = ["topics", "papers", "paper_topics", "reviews", "refs", "edges", "method_cards", "insights", "repo_audits", "events", "guard_flags", "eval_labels", "eval_faithfulness", "eval_ask"] as const;
 const mode = process.argv[2];
 
 async function main() {
@@ -22,7 +22,7 @@ if (mode === "export") {
   for (const t of TABLES) {
     let rows = db.prepare(`SELECT * FROM ${t}`).all() as Record<string, unknown>[];
     // 소식은 사람이 보는 것만, 관심 표시·읽음은 개인 기록이라 지움
-    if (t === "events") rows = rows.filter((r) => ["accept_confirmed", "new_paper", "insight", "rereview_result"].includes(String(r.type))).map((r) => ({ ...r, seen: 0 }));
+    if (t === "events") rows = rows.filter((r) => ["accept_confirmed", "new_paper", "insight", "rereview_result", "guard_hold", "human_review"].includes(String(r.type))).map((r) => ({ ...r, seen: 0 }));
     if (t === "papers") rows = rows.map((r) => ({ ...r, read: 0, feedback: null }));
     out[t] = rows;
   }

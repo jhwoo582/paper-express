@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { fail, handle, ok, readJson } from "@/lib/api";
 import { chatJson, LlmUnavailable, openRouterReady, type ChatMessage } from "@/lib/openrouter";
-import { arxivMeta } from "@/lib/sources/arxiv";
+import { lookupSeeds } from "@/lib/seeds";
 
 const PERIODS = ["6m", "1y", "2y", "all"] as const;
 
@@ -88,14 +88,14 @@ async function resolveSeeds(ids: string[], known: z.infer<typeof Seed>[]) {
   const clean = [...new Set(ids.map((s) => s.match(/(\d{4}\.\d{4,5})/)?.[1]).filter((s): s is string => !!s))].slice(0, 6);
   const out: z.infer<typeof Seed>[] = [];
   const missing = clean.filter((id) => !known.some((k) => k.arxivId === id));
-  const meta = missing.length ? await arxivMeta(missing).catch(() => new Map()) : new Map();
+  const { found } = await lookupSeeds(missing);
   for (const id of clean) {
     const k = known.find((x) => x.arxivId === id);
     if (k) out.push(k);
     else {
-      const m = meta.get(id);
-      // arXiv에서 확인된 논문만 넣는다 (모델이 지어낸 ID 방지)
-      if (m) out.push({ arxivId: id, title: m.title, published: m.published?.slice(0, 10) ?? null });
+      // DB나 arXiv에서 확인된 논문만 넣는다 (모델이 지어낸 ID 방지)
+      const m = found.get(id);
+      if (m) out.push(m);
     }
   }
   return out;

@@ -23,7 +23,8 @@
     "setup": "tsx scripts/setup.ts",
     "demo:export": "tsx scripts/demo-data.ts export",
     "demo:build": "tsx scripts/demo-data.ts build",
-    "pages:build": "tsx scripts/build-pages.ts"
+    "pages:build": "tsx scripts/build-pages.ts",
+    "kb:export": "tsx scripts/kb.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

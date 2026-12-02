@@ -9,6 +9,8 @@ export type RepoFacts = {
   url: string;
   ok: boolean;
   error?: string;
+  /** 404: 저장소가 없거나 비공개. 그 밖의 오류(요청 한도 403·네트워크)는 일시적이라 false */
+  missing?: boolean;
   description: string | null;
   stars: number;
   license: string | null;
@@ -100,7 +102,8 @@ export async function repoFacts(repo: string): Promise<RepoFacts> {
       ...readmeSignals(readme),
     };
   } catch (e) {
-    return { ...base, error: String(e instanceof Error ? e.message : e) };
+    const error = String(e instanceof Error ? e.message : e);
+    return { ...base, error, missing: /^GitHub 404 \/repos\/[^/]+\/[^/]+$/.test(error) };
   }
 }
 

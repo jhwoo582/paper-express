@@ -7,6 +7,7 @@
 import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, ApiError } from "@/lib/client";
+import { STATIC_DEMO } from "@/lib/static-demo";
 import { cn } from "@/lib/cn";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
@@ -16,6 +17,8 @@ type Seed = { arxivId: string; title: string; published: string | null };
 type Period = "6m" | "1y" | "2y" | "all";
 type Draft = { name: string; description: string; fields: string[]; keywords: string[]; seeds: Seed[]; exclude: string[]; period: Period };
 type Msg = { role: "user" | "assistant"; content: string };
+/** 읽기 전용 데모: 주제 도우미와 실제로 나눈 대화 한 번 (seed/topic-chat.json) */
+type Recorded = { user: string; reply: string; quickReplies: string[]; ready: boolean; draft: Draft };
 
 const EMPTY: Draft = { name: "", description: "", fields: [], keywords: [], seeds: [], exclude: [], period: "1y" };
 const GREETING = "어떤 연구를 따라가고 싶으세요?";
@@ -115,9 +118,27 @@ export default function TopicWizard({
   const [err, setErr] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const [recorded, setRecorded] = useState<Recorded[]>([]);
+
+  // 데모: 기록된 대화를 불러와 첫 질문을 빠른 답으로
+  useEffect(() => {
+    if (!open || !STATIC_DEMO) return;
+    let alive = true;
+    api<{ turns: Recorded[] }>("/api/topic-assistant/demo")
+      .then((r) => {
+        if (!alive) return;
+        setRecorded(r.turns);
+        setAiOn(true);
+        setQuick(r.turns[0] ? [r.turns[0].user] : []);
+      })
+      .catch(() => alive && setAiOn(false));
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || STATIC_DEMO) return;
     let alive = true;
     api<{ ready: boolean }>("/api/topic-assistant")
       .then((r) => alive && setAiOn(r.ready))
@@ -133,7 +154,7 @@ export default function TopicWizard({
 
   const reset = () => {
     setMsgs([]);
-    setQuick(STARTERS);
+    setQuick(STATIC_DEMO ? (recorded[0] ? [recorded[0].user] : []) : STARTERS);
     setText("");
     setChatErr(null);
     setD(EMPTY);
@@ -160,6 +181,23 @@ export default function TopicWizard({
     setQuick([]);
     setChatErr(null);
     setThinking(true);
+    if (STATIC_DEMO) {
+      // 기록된 대화: 같은 순서의 실제 답을 잠깐 뒤에 보여 줌
+      const k = next.filter((m) => m.role === "user").length - 1;
+      const r = recorded[k];
+      await new Promise((ok) => setTimeout(ok, 900));
+      if (r) {
+        setMsgs([...next, { role: "assistant", content: r.reply }]);
+        setQuick(recorded[k + 1] ? [recorded[k + 1].user] : []);
+        setReadyHint(r.ready);
+        const changed = (Object.keys(r.draft) as (keyof Draft)[]).filter((key) => JSON.stringify(r.draft[key]) !== JSON.stringify(d[key]));
+        setD(r.draft);
+        setFlash(changed);
+        setTimeout(() => setFlash([]), 1400);
+      }
+      setThinking(false);
+      return;
+    }
     try {
       const r = await api<{ reply: string; quickReplies: string[]; ready: boolean; draft: Draft }>("/api/topic-assistant", {
         method: "POST",
@@ -305,7 +343,7 @@ export default function TopicWizard({
                 {quick.length > 0 && !thinking && (
                   <div className="mb-2 flex flex-wrap gap-1.5">
                     {quick.map((q) => (
-                      <button key={q} onClick={() => send(q)} className="h-7 rounded-full border border-border px-3 text-sm text-secondary-foreground transition-colors hover:border-neutral-300 hover:bg-subtle hover:text-foreground">
+                      <button key={q} onClick={() => send(q)} className="min-h-7 rounded-2xl border border-border px-3 py-1 text-left text-sm leading-snug text-secondary-foreground transition-colors hover:border-neutral-300 hover:bg-subtle hover:text-foreground">
                         {q}
                       </button>
                     ))}
@@ -328,7 +366,8 @@ export default function TopicWizard({
                         void send(text);
                       }
                     }}
-                    placeholder={msgs.length ? "답하기" : "관심 연구를 자유롭게 입력"}
+                    disabled={STATIC_DEMO}
+                    placeholder={STATIC_DEMO ? "데모에서는 위의 기록된 답을 눌러 이어 갑니다" : msgs.length ? "답하기" : "관심 연구를 자유롭게 입력"}
                     aria-label="메시지"
                     className="max-h-[120px] min-h-7 flex-1 resize-none bg-transparent py-1 text-base outline-none placeholder:text-faint focus-visible:outline-none"
                   />
@@ -396,7 +435,7 @@ export default function TopicWizard({
                   placeholder="arXiv 링크 또는 ID"
                   className={cn(inputCls, "h-8 flex-1")}
                 />
-                <Button size="md" onClick={addSeed} disabled={seedBusy || !seedText.trim()}>
+                <Button size="md" onClick={addSeed} disabled={STATIC_DEMO || seedBusy || !seedText.trim()}>
                   {seedBusy ? <Loader2 className="animate-spin" /> : "추가"}
                 </Button>
               </div>
@@ -412,14 +451,18 @@ export default function TopicWizard({
           <div className="shrink-0 space-y-2 border-t border-border px-5 py-3">
             {err && <p className="text-sm text-danger">{err}</p>}
             <div className="flex gap-2">
-              <Button className="flex-1" onClick={() => create(false)} disabled={!canCreate || !!busy}>
+              <Button className="flex-1" onClick={() => create(false)} disabled={STATIC_DEMO || !canCreate || !!busy}>
                 {busy === "make" ? <Loader2 className="animate-spin" /> : "만들기만"}
               </Button>
-              <Button variant="primary" className={cn("flex-[1.4]", readyHint && canCreate && "ring-2 ring-blue/30 ring-offset-1")} onClick={() => create(true)} disabled={!canCreate || !!busy}>
+              <Button variant="primary" className={cn("flex-[1.4]", readyHint && canCreate && "ring-2 ring-blue/30 ring-offset-1")} onClick={() => create(true)} disabled={STATIC_DEMO || !canCreate || !!busy}>
                 {busy === "run" ? <Loader2 className="animate-spin" /> : "만들고 찾기 시작"}
               </Button>
             </div>
-            {!canCreate && <p className="text-xs text-muted-foreground">주제 범위와 분야 입력 필요</p>}
+            {STATIC_DEMO ? (
+              <p className="text-xs text-muted-foreground">읽기 전용 데모라 만들 수 없습니다. 실제로는 여기서 만들면 바로 첫 검색 티켓이 CEO에게 갑니다.</p>
+            ) : (
+              !canCreate && <p className="text-xs text-muted-foreground">주제 범위와 분야 입력 필요</p>
+            )}
           </div>
         </aside>
       </div>

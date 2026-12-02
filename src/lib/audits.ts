@@ -4,7 +4,7 @@
  * 판단(방법의 어느 부분이 어느 파일·줄에 구현됐는지, 재현 가능 수준)은 Digger가 저장소를 읽고 한다.
  * 저장할 때 Digger가 적은 파일·줄 번호를 커밋 고정 raw 파일로 다시 확인한다.
  */
-import { addEvent, all, get, json, nowIso, run, tx } from "./db";
+import { addEvent, all, get, getSetting, json, nowIso, run, setSetting, tx } from "./db";
 import { IngestError } from "./ingest";
 import type { AuditsPayload } from "./ingest-schema";
 import { agentId, createIssue } from "./paperclip";
@@ -39,17 +39,24 @@ function saveFacts(paperId: string, f: RepoFacts) {
 
 /** 승인 논문 중 GitHub 코드가 있고 사실이 없거나 오래된 것을 n개까지 갱신 (worker가 1분마다) */
 export async function refreshRepoFacts(limit = 2) {
-  const rows = all<{ id: string; code_url: string; facts_at: string | null }>(
-    `SELECT p.id, p.code_url, r.facts_at FROM papers p LEFT JOIN repo_audits r ON r.paper_id = p.id
-      WHERE p.verdict = 'approved' AND p.code_url LIKE '%github.com/%'
+  // 승인 논문과 가드레일 보류 논문. 조회가 일시적으로 실패한 것(요청 한도 등)은 1시간 뒤 다시
+  const rows = all<{ id: string; code_url: string; facts_at: string | null; failed: number | null; missing: number | null }>(
+    `SELECT p.id, p.code_url, r.facts_at, json_extract(r.facts, '$.ok') = 0 AS failed, json_extract(r.facts, '$.missing') AS missing
+       FROM papers p LEFT JOIN repo_audits r ON r.paper_id = p.id
+      WHERE (p.verdict = 'approved' OR EXISTS (SELECT 1 FROM guard_flags g WHERE g.paper_id = p.id AND g.status = 'open'))
+        AND p.code_url LIKE '%github.com/%'
       ORDER BY r.facts_at IS NOT NULL, r.facts_at`,
-  ).filter((r) => !r.facts_at || Date.now() - new Date(r.facts_at).getTime() > FACTS_TTL_MS);
+  ).filter((r) => {
+    if (!r.facts_at) return true;
+    const age = Date.now() - new Date(r.facts_at).getTime();
+    return age > (r.failed && !r.missing ? 3600_000 : FACTS_TTL_MS);
+  });
   let n = 0;
   for (const r of rows.slice(0, limit)) {
     const repo = parseRepo(r.code_url);
     if (!repo) continue;
     const f = await repoFacts(repo);
-    if (f.ok || !r.facts_at) saveFacts(r.id, f);
+    if (f.ok || f.missing || !r.facts_at) saveFacts(r.id, f);
     n++;
   }
   return { refreshed: n };
@@ -195,6 +202,11 @@ export async function applyAudits(p: AuditsPayload) {
       },
     });
   }
+  // 평가용 집계: 에이전트가 낸 매핑 중 코드가 줄을 다시 열어 보고 거절한 수
+  const total = p.audits.reduce((n, a) => n + a.mappings.length, 0);
+  const bad = errors.filter((e) => /\.mappings\.\d+$/.test(e.path)).length;
+  const prev = JSON.parse(getSetting("eval:audit_lines") ?? '{"submitted":0,"rejected":0}') as { submitted: number; rejected: number };
+  setSetting("eval:audit_lines", JSON.stringify({ submitted: prev.submitted + total, rejected: prev.rejected + bad }));
   if (errors.length) throw new IngestError("파일·줄 확인 실패", errors);
   return tx(() => {
     for (const r of ready) {

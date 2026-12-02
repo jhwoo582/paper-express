@@ -256,3 +256,24 @@ export function timeAgo(s: string) {
   const days = Math.round(h / 24);
   return days < 30 ? `${days}일 전` : fmtDate(s);
 }
+
+/** 가드레일 대조 결과 (src/lib/guard.ts와 같은 모양) */
+export type ClaimCheck = { criterion: "A" | "B" | "C"; status: "verified" | "weak" | "failed" | "unknown"; detail: string; evidence?: string | null };
+export const CLAIM_STATUS: Record<ClaimCheck["status"], string> = { verified: "확인됨", weak: "불충분", failed: "확인 실패", unknown: "정보 없음" };
+/** 검수 기준을 처음 보는 사람도 알 수 있는 이름으로 */
+export const CRITERION_KO: Record<string, string> = { A: "학회 억셉", B: "인용 수", C: "공식 코드" };
+
+/** 사람 검토 대기열 항목 (src/lib/review.ts) */
+export type ReviewItem = {
+  paperId: string;
+  name: string;
+  title: string;
+  verdict: string;
+  held: boolean;
+  promote: boolean;
+  venue: string | null;
+  codeUrl: string | null;
+  flags: { id: number; kind: string; severity: string; detail: string; createdAt: string }[];
+  claims: ClaimCheck[];
+};
+export type ReviewDecision = { paper_id: string; name: string; verdict: string; reason: string; created_at: string };

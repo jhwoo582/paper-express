@@ -10,7 +10,7 @@ import { LineBullet } from "./ui/line-bullet";
 type Item =
   | { kind: "accepted"; key: string; at: string; unseen: boolean; ids: number[]; paperId: string; name: string; venue: string; read: boolean; added: boolean }
   | { kind: "added"; key: string; at: string; unseen: boolean; ids: number[]; topic: string; papers: { id: string; name: string }[] }
-  | { kind: "selected"; key: string; at: string; unseen: boolean; ids: number[]; paperId: string; name: string; read: boolean }
+  | { kind: "selected"; key: string; at: string; unseen: boolean; ids: number[]; paperId: string; name: string; read: boolean; label: string }
   | { kind: "insight"; key: string; at: string; unseen: boolean; ids: number[]; topic: string; clusters: number; gaps: number };
 
 const toDate = (s: string) => new Date(s.includes("T") || s.endsWith("Z") ? s : `${s.replace(" ", "T")}Z`);
@@ -42,7 +42,10 @@ function build(events: FeedEvent[]): Item[] {
       items.push({ kind: "accepted", key: `a${e.id}`, at: e.created_at, unseen: !e.seen, ids: also ? [e.id, also] : [e.id], paperId: e.paper_id, name, venue: d.venue ?? "", read: e.paperRead, added: !!also });
     } else if (e.type === "rereview_result" && e.paper_id) {
       if (acceptedIds.has(e.paper_id)) continue;
-      items.push({ kind: "selected", key: `s${e.id}`, at: e.created_at, unseen: !e.seen, ids: [e.id], paperId: e.paper_id, name, read: e.paperRead });
+      items.push({ kind: "selected", key: `s${e.id}`, at: e.created_at, unseen: !e.seen, ids: [e.id], paperId: e.paper_id, name, read: e.paperRead, label: "Re-review → Verified" });
+    } else if ((e.type === "guard_hold" || e.type === "human_review") && e.paper_id) {
+      const label = e.type === "guard_hold" ? "Held: needs review" : d.decision === "approve" ? "Reviewed → Verified" : "Reviewed → Tracking";
+      items.push({ kind: "selected", key: `g${e.id}`, at: e.created_at, unseen: !e.seen, ids: [e.id], paperId: e.paper_id, name, read: e.paperRead, label });
     } else if (e.type === "insight") {
       const x = (e.detail ?? {}) as { topic?: string; clusters?: number; gaps?: number };
       items.push({ kind: "insight", key: `i${e.id}`, at: e.created_at, unseen: !e.seen, ids: [e.id], topic: x.topic ?? "", clusters: x.clusters ?? 0, gaps: x.gaps ?? 0 });
@@ -168,7 +171,7 @@ export default function NewsFeed({
                         {it.kind === "selected" && (
                           <button onClick={() => open(it.paperId)} className="block text-left after:absolute after:inset-0">
                             <span className="block text-[14.5px] font-bold tracking-[-0.01em]">{it.name}</span>
-                            <span className="mt-0.5 block text-sm text-secondary-foreground">Re-review → Verified{it.read ? ", read" : ""}</span>
+                            <span className="mt-0.5 block text-sm text-secondary-foreground">{it.label}{it.read ? ", read" : ""}</span>
                           </button>
                         )}
                         {it.kind === "insight" && (

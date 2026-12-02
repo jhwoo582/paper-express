@@ -1,15 +1,17 @@
 "use client";
 
-import { CheckCircle2, Plus, Settings } from "lucide-react";
+import { CheckCircle2, Play, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, lineColor, type FeedEvent, type Graph, type GraphNode, type Topic } from "@/lib/client";
 import { bibtexHref, REPO_URL, STATIC_DEMO } from "@/lib/static-demo";
 import { cn } from "@/lib/cn";
+import { applyPatch, REPLAY } from "@/lib/replay";
 import InsightPanel from "./InsightPanel";
 import NewsFeed from "./NewsFeed";
 import MetroMap from "./MetroMap";
 import PaperDetail from "./PaperDetail";
+import ReplayPanel from "./ReplayPanel";
 import SearchBox from "./SearchBox";
 import TopicTabs from "./TopicTabs";
 import TopicWizard from "./TopicWizard";
@@ -38,6 +40,7 @@ export default function MapApp() {
   const [graph, setGraph] = useState<Graph | null>(null);
   const [allPapers, setAllPapers] = useState<GraphNode[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [reviewN, setReviewN] = useState(0);
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [insightTopic, setInsightTopic] = useState<string | null>(null);
@@ -47,6 +50,9 @@ export default function MapApp() {
   const [toast, setToast] = useState<string | null>(null);
   const [panelW, setPanelW] = useState(PANEL_DEFAULT);
   const [resizing, setResizing] = useState(false);
+  /** 데모의 운영 기록 재생: 지금 단계 (null이면 재생 안 함) */
+  const [replay, setReplay] = useState<number | null>(null);
+  const step = replay !== null ? REPLAY[replay] : null;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -115,6 +121,9 @@ export default function MapApp() {
       api<Topic[]>("/api/topics")
         .then((t) => alive && setTopics(t))
         .catch(() => undefined);
+      api<{ items: unknown[] }>("/api/review")
+        .then((r) => alive && setReviewN(r.items.length))
+        .catch(() => undefined);
     };
     load();
     const t = setInterval(load, 30_000);
@@ -129,7 +138,10 @@ export default function MapApp() {
   const topicOfPaper = useMemo(() => Object.fromEntries(allPapers.map((p) => [p.id, p.topics[0] ?? ""])), [allPapers]);
   const tabs = [{ id: ALL, label: "All lines" }, ...topics.map((t, i) => ({ id: t.id, label: topicNames[t.id], running: t.running, color: lineColor(i), n: i + 1 }))];
 
-  const all = useMemo(() => (graph?.nodes ?? []).filter((n) => !n.external && (n.verdict === "approved" || n.verdict === "watching")), [graph]);
+  const all = useMemo(
+    () => (step ? applyPatch(graph?.nodes ?? [], step.patch) : graph?.nodes ?? []).filter((n) => !n.external && (n.verdict === "approved" || n.verdict === "watching")),
+    [graph, step],
+  );
   const nodes = all;
   const edges = useMemo(() => {
     const ids = new Set(nodes.map((n) => n.id));
@@ -181,6 +193,19 @@ export default function MapApp() {
     setInsightTopic((cur) => (cur && id !== ALL ? id : null));
   };
 
+  // 재생 단계로 이동: 그 단계의 노선을 보이고, 바뀌는 순간 알림
+  const goStep = useCallback(
+    (i: number) => {
+      const s = REPLAY[Math.max(0, Math.min(REPLAY.length - 1, i))];
+      setReplay(REPLAY.indexOf(s));
+      setTopic(s.topic ?? ALL);
+      setSelected(null);
+      setInsightTopic(null);
+      if (s.toast) notify(s.toast);
+    },
+    [notify],
+  );
+
   return (
     <TooltipProvider>
       <div className={cn("flex h-dvh flex-col bg-background", resizing && "cursor-col-resize select-none")}>
@@ -193,8 +218,7 @@ export default function MapApp() {
           </div>
           <span aria-hidden className="my-4 w-px shrink-0 bg-white/15" />
           <TopicTabs items={tabs} value={topic} onChange={changeTopic} />
-          {!STATIC_DEMO && (
-          <Tooltip content="주제 추가">
+          <Tooltip content={STATIC_DEMO ? "주제 추가 (기록된 대화 재생)" : "주제 추가"}>
             <button
               type="button"
               aria-label="주제 추가"
@@ -204,7 +228,6 @@ export default function MapApp() {
               <Plus className="size-4" />
             </button>
           </Tooltip>
-          )}
           <div className="my-auto ml-auto w-full max-w-[320px] shrink">
             <SearchBox
               tone="dark"
@@ -214,6 +237,18 @@ export default function MapApp() {
               onPickTopic={changeTopic}
             />
           </div>
+          <nav aria-label="화면" className="my-auto hidden shrink-0 items-center gap-0.5 md:flex">
+            <Link href="/ask" className="rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-300 transition-colors hover:bg-white/10 hover:text-white">
+              Ask
+            </Link>
+            <Link href="/review" className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-300 transition-colors hover:bg-white/10 hover:text-white">
+              Review
+              {(step?.review ?? reviewN) > 0 && <span className="rounded-full bg-[#e53935] px-1.5 text-[11px] font-bold leading-[18px] text-white tabular-nums">{step?.review ?? reviewN}</span>}
+            </Link>
+            <Link href="/eval" className="rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-300 transition-colors hover:bg-white/10 hover:text-white">
+              Eval
+            </Link>
+          </nav>
           {STATIC_DEMO ? (
             REPO_URL && (
               <a href={REPO_URL} className="my-auto shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-neutral-300 transition-colors hover:bg-white/10 hover:text-white">
@@ -248,6 +283,16 @@ export default function MapApp() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+              {STATIC_DEMO && replay === null && (
+                <button
+                  type="button"
+                  onClick={() => goStep(0)}
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background transition-opacity hover:opacity-85"
+                >
+                  <Play className="size-3.5 fill-current" />
+                  운영 기록 재생
+                </button>
+              )}
               <a
                 href={bibtexHref({ topic: topic !== ALL ? topic : null })}
                 className="h-9 rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
@@ -280,8 +325,12 @@ export default function MapApp() {
                 clusters={clusters}
                 topics={topics.map((t) => ({ id: t.id, name: topicNames[t.id] }))}
                 byTopic={topic === ALL}
-                selectedId={selected}
-                onSelect={setSelected}
+                selectedId={step ? step.focus : selected}
+                onSelect={(id) => {
+                  // 재생 중에 역을 누르면 재생을 끝내고 그 논문을 연다 (상세는 현재 상태 기준)
+                  if (step) setReplay(null);
+                  setSelected(id);
+                }}
               />
             )}
 
@@ -352,7 +401,9 @@ export default function MapApp() {
               title="끌어서 폭 조절, 두 번 눌러 기본 폭"
               className="pm-resize absolute -left-[5px] top-0 z-20 hidden h-full w-[10px] cursor-col-resize outline-none lg:block"
             />
-            {selected ? (
+            {step ? (
+              <ReplayPanel step={replay!} onStep={goStep} onClose={() => setReplay(null)} />
+            ) : selected ? (
               <PaperDetail id={selected} version={version} topicName={title} onClose={() => setSelected(null)} onSelect={openPaper} onChanged={bump} />
             ) : insightTopic ? (
               <InsightPanel

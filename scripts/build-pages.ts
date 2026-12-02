@@ -26,6 +26,10 @@ async function main() {
   const { buildGraph } = await import("../src/lib/graph");
   const { eventsView, insightView, paperView, topicsView } = await import("../src/lib/views");
   const { toBibtex } = await import("../src/lib/bibtex");
+  const { reviewHistory, reviewQueue } = await import("../src/lib/review");
+  const { evalMetrics, evalReportMarkdown, labelTasks } = await import("../src/lib/eval");
+  const { getCriteria } = await import("../src/lib/criteria");
+  const { buildCorpus, kindLabel } = await import("../src/lib/ask");
 
   // 2) 화면이 부르는 GET 주소마다 라우트와 같은 조회 결과를 파일로 (MapApp · InsightPanel · PaperDetail · NewsFeed)
   const files = new Map<string, string>();
@@ -42,6 +46,29 @@ async function main() {
   const paperIds = all<{ id: string }>("SELECT id FROM papers").map((r) => r.id);
   // 데모에는 로컬 Paperclip 주소를 남기지 않음
   for (const id of paperIds) take(`/api/papers/${encodeURIComponent(id)}`, { ...paperView(id), issueUrl: null, reviews: paperView(id)?.reviews.map((r) => ({ ...r, issueUrl: null })) });
+
+  // 사람 검토·평가 (데모에서는 읽기만)
+  take("/api/review", { items: reviewQueue(), history: reviewHistory() });
+  const metrics = evalMetrics();
+  take("/api/eval", metrics);
+  take("/api/eval/labels", { tasks: labelTasks(), criteria: getCriteria() });
+  files.set(`${DATA_DIR}/eval-report.md`, evalReportMarkdown(metrics));
+
+  // Ask: 데모에서는 질문을 못 보내므로, 평가 때 기록한 실제 질문·답변·출처를 그대로 다시 보여 준다
+  const corpus = new Map(buildCorpus().map((c) => [c.id, c]));
+  const samples = all<{ question: string; answer: string; sources: string }>("SELECT question, answer, sources FROM eval_ask ORDER BY created_at, question").map((r) => ({
+    question: r.question,
+    answer: r.answer,
+    sources: (JSON.parse(r.sources) as string[]).flatMap((id, i) => {
+      const c = corpus.get(id);
+      return c ? [{ n: i + 1, id, paperId: c.paperId, topicId: c.topicId, name: c.name, kind: kindLabel(c.kind), status: c.status, text: c.text.slice(0, 600) }] : [];
+    }),
+  }));
+  take("/api/ask/samples", { samples });
+
+  // 주제 추가: 주제 도우미와 실제로 나눈 대화 기록 (seed/topic-chat.json)을 데모에서 재생
+  const chat = path.join(ROOT, "seed", "topic-chat.json");
+  if (fs.existsSync(chat)) take("/api/topic-assistant/demo", JSON.parse(fs.readFileSync(chat, "utf8")));
 
   // BibTeX: static-demo.ts의 bibtexHref와 같은 이름
   const bib = new Map<string, string>();

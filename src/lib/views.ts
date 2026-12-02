@@ -69,7 +69,7 @@ export function eventsView(opts: { pub: boolean; limit: number }) {
   // 서비스 화면에는 사람이 알고 싶은 소식만: 억셉 확인, 새 논문, 지도 해설, 재검수로 승인
   const pub = opts.pub;
   const where = pub
-    ? `WHERE (e.type IN ('accept_confirmed','new_paper','insight') OR (e.type = 'rereview_result' AND json_extract(e.detail, '$.to') = 'approved'))`
+    ? `WHERE (e.type IN ('accept_confirmed','new_paper','insight','guard_hold','human_review') OR (e.type = 'rereview_result' AND json_extract(e.detail, '$.to') = 'approved'))`
     : "";
   const rows = all<{ id: number; paper_id: string | null; type: string; title: string; detail: string | null; seen: number; created_at: string; paper_read: number | null; paper_name: string | null }>(
     `SELECT e.*, p.read AS paper_read, COALESCE(p.short_name, p.title) AS paper_name

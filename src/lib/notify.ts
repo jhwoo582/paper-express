@@ -32,7 +32,7 @@ export async function flushNotifications() {
     `SELECT e.id, e.type, e.detail, COALESCE(p.short_name, p.title) AS name,
             (SELECT t.name FROM topics t WHERE t.id = json_extract(e.detail, '$.topic')) AS topic_name
        FROM events e LEFT JOIN papers p ON p.id = e.paper_id
-      WHERE e.id > ? AND (e.type IN ('accept_confirmed', 'new_paper', 'insight') OR (e.type = 'rereview_result' AND json_extract(e.detail, '$.to') = 'approved'))
+      WHERE e.id > ? AND (e.type IN ('accept_confirmed', 'new_paper', 'insight', 'guard_hold') OR (e.type = 'rereview_result' AND json_extract(e.detail, '$.to') = 'approved'))
       ORDER BY e.id`,
     last,
   );
@@ -53,6 +53,8 @@ export async function flushNotifications() {
     added.set(k, [...(added.get(k) ?? []), r.name ?? ""]);
   }
   for (const [topic, names] of added) messages.push({ subtitle: `${topic} +${names.length} verified`, body: names.slice(0, 3).join(", ") + (names.length > 3 ? " 외" : "") });
+  const held = rows.filter((x) => x.type === "guard_hold").map((x) => x.name ?? "");
+  if (held.length) messages.push({ subtitle: `Held for review (${held.length})`, body: held.slice(0, 3).join(", ") + (held.length > 3 ? " 외" : "") });
   for (const r of rows.filter((x) => x.type === "insight")) messages.push({ subtitle: "Brief", body: `${r.topic_name ?? "Topic"} brief updated` });
   for (const m of messages.slice(0, 4)) await macNotify("Paper Express", m.body, m.subtitle);
   return Math.min(messages.length, 4);
